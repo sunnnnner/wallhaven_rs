@@ -1,0 +1,16 @@
+[package]
+name = "wallhaven-ui"
+description = "CPUI application state and rendering for the Wallhaven wallpaper manager."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+cpui = { workspace = true, features = ["jpeg", "webp"] }
+cpui-render.workspace = true
+dirs.workspace = true
+open.workspace = true
+wallhaven-core.workspace = true
+
+[target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
+wallpaper.workspace = true

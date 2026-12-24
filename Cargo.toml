@@ -1,0 +1,81 @@
+[workspace]
+members = ["crates/wallhaven-core", "crates/wallhaven-ui"]
+default-members = [".", "crates/wallhaven-core", "crates/wallhaven-ui"]
+resolver = "2"
+
+[workspace.package]
+version = "2.0.6"
+edition = "2021"
+license = "MIT"
+authors = ["sunnnnner"]
+
+[workspace.dependencies]
+cpui = "0.4.3"
+cpui-render = "0.4.3"
+dirs = "6.0"
+open = "5.4"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls", "socks", "brotli", "gzip", "deflate"] }
+scraper = "0.18"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = "0.8"
+wallhaven-core = { path = "crates/wallhaven-core" }
+wallhaven-ui = { path = "crates/wallhaven-ui" }
+wallpaper = "3.2.0"
+
+[package]
+name = "wallhaven_rs"
+description = "A native Wallhaven wallpaper browser and downloader built with CPUI."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+cpui = { workspace = true, features = ["jpeg", "webp"] }
+wallhaven-core.workspace = true
+wallhaven-ui.workspace = true
+
+[profile.release]
+opt-level = 2
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[profile.dev.package.cpui-render]
+opt-level = 2
+
+[package.metadata.packager]
+product-name = "Wallhaven"
+identifier = "cn.com.rustcc"
+description = "Browse and download Wallhaven wallpapers natively."
+authors = ["sunnnnner"]
+category = "Photography"
+icons = [
+  "assets/icons/128x128.png",
+  "assets/icons/256x256.png",
+  "assets/icons/icon.png",
+  "assets/icons/icon.icns",
+  "assets/icons/icon.ico",
+]
+before-packaging-command = "cargo build --release --locked -p wallhaven_rs"
+
+[package.metadata.packager.macos]
+minimum-system-version = "13.0"
+
+[package.metadata.packager.deb]
+package-name = "wallhaven-rs"
+depends = [
+  "libx11-6",
+  "libx11-xcb1",
+  "libxcb1",
+  "libxkbcommon0",
+  "libxkbcommon-x11-0",
+  "libwayland-client0",
+  "fontconfig",
+]
