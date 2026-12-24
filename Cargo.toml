@@ -4,13 +4,14 @@ default-members = [".", "crates/wallhaven-core", "crates/wallhaven-ui"]
 resolver = "2"
 
 [workspace.package]
-version = "2.0.6"
+version = "2.2.0"
 edition = "2021"
 license = "MIT"
 authors = ["sunnnnner"]
 
 [workspace.dependencies]
 cpui = "0.4.3"
+cpui-desktop = "0.4.3"
 cpui-render = "0.4.3"
 dirs = "6.0"
 open = "5.4"
@@ -33,6 +34,7 @@ authors.workspace = true
 
 [dependencies]
 cpui = { workspace = true, features = ["jpeg", "webp"] }
+cpui-desktop.workspace = true
 wallhaven-core.workspace = true
 wallhaven-ui.workspace = true
 
@@ -54,12 +56,18 @@ opt-level = 2
 product-name = "Wallhaven"
 identifier = "cn.com.rustcc"
 description = "Browse and download Wallhaven wallpapers natively."
+long-description = """
+A native Wallhaven wallpaper browser and downloader built with CPUI. Search and filter wallpapers,
+manage favorites and history, batch download collections, export cropped PNG wallpapers, and set
+desktop wallpapers on macOS, Windows, and Linux without a browser, WebView, Node.js, or GPU."""
 authors = ["sunnnnner"]
+homepage = "https://github.com/sunnnnner/wallhaven_rs"
+license-file = "LICENSE"
 category = "Photography"
 icons = [
   "assets/icons/128x128.png",
   "assets/icons/256x256.png",
-  "assets/icons/icon.png",
+  "assets/icons/512x512.png",
   "assets/icons/icon.icns",
   "assets/icons/icon.ico",
 ]
@@ -68,8 +76,14 @@ before-packaging-command = "cargo build --release --locked -p wallhaven_rs"
 [package.metadata.packager.macos]
 minimum-system-version = "13.0"
 
+[package.metadata.packager.nsis]
+installer-icon = "assets/icons/icon.ico"
+languages = ["SimpChinese", "English"]
+display-language-selector = true
+
 [package.metadata.packager.deb]
 package-name = "wallhaven-rs"
+section = "graphics"
 depends = [
   "libx11-6",
   "libx11-xcb1",

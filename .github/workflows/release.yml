@@ -7,29 +7,62 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_PACKAGER_VERSION: "0.11.8"
 
 jobs:
+  verify:
+    name: Verify release version
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check tag matches Cargo.toml version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)"
+          if [ -z "$version" ]; then
+            echo "::error::Unable to read the workspace version from Cargo.toml"
+            exit 1
+          fi
+          if [ "v$version" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match Cargo.toml version v$version"
+            exit 1
+          fi
+
   build:
-    name: Build ${{ matrix.target }}
+    name: Package ${{ matrix.name }}
+    needs: verify
     runs-on: ${{ matrix.os }}
-    env:
-      TARGET: ${{ matrix.target }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-24.04
+          - name: linux-x64
+            os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
-          - os: windows-latest
+            formats: deb,appimage
+          - name: windows-x64
+            os: windows-latest
             target: x86_64-pc-windows-msvc
-          - os: macos-latest
+            formats: nsis,wix
+          - name: macos-arm64
+            os: macos-latest
             target: aarch64-apple-darwin
-          - os: macos-latest
+            formats: dmg
+          - name: macos-x64
+            os: macos-latest
             target: x86_64-apple-darwin
+            formats: dmg
 
     steps:
       - name: Checkout repository
@@ -42,6 +75,8 @@ jobs:
 
       - name: Cache Rust build artifacts
         uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.name }}
 
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
@@ -57,31 +92,59 @@ jobs:
             libxkbcommon-x11-dev \
             pkg-config
 
-      - name: Build release binary
-        run: cargo build --release --locked --target ${{ matrix.target }} -p wallhaven_rs
+      - name: Install cargo-packager
+        run: cargo install cargo-packager --version ${{ env.CARGO_PACKAGER_VERSION }} --locked
 
-      - name: Package Unix artifact
-        if: runner.os != 'Windows'
+      - name: Configure macOS signing
+        if: runner.os == 'macOS'
         shell: bash
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
         run: |
-          set -euo pipefail
-          mkdir -p dist
-          tar -czf "dist/wallhaven_rs-${TARGET}.tar.gz" \
-            -C "target/${TARGET}/release" wallhaven_rs
+          if [ -z "${APPLE_SIGNING_IDENTITY:-}" ]; then
+            echo "APPLE_SIGNING_IDENTITY is not configured; building unsigned macOS packages"
+            exit 0
+          fi
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
 
-      - name: Package Windows artifact
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive `
-            -Path "target/$env:TARGET/release/wallhaven_rs.exe" `
-            -DestinationPath "dist/wallhaven_rs-$env:TARGET.zip"
+          identity = os.environ["APPLE_SIGNING_IDENTITY"].replace("\\", "\\\\").replace('"', '\\"')
+          manifest = Path("Cargo.toml")
+          text = manifest.read_text()
+          marker = "[package.metadata.packager.macos]\n"
+          if marker not in text:
+              raise SystemExit("missing [package.metadata.packager.macos] section")
+          if "signing-identity = " not in text:
+              manifest.write_text(
+                  text.replace(marker, marker + f'signing-identity = "{identity}"\n', 1)
+              )
+          PY
+          if [ -n "${APPLE_API_KEY_P8:-}" ] && [ -n "${APPLE_API_KEY:-}" ]; then
+            key_path="${RUNNER_TEMP}/AuthKey_${APPLE_API_KEY}.p8"
+            printf '%s\n' "${APPLE_API_KEY_P8}" > "${key_path}"
+            echo "APPLE_API_KEY_PATH=${key_path}" >> "${GITHUB_ENV}"
+          fi
 
-      - name: Upload build artifact
+      - name: Build and package
+        env:
+          CARGO_BUILD_TARGET: ${{ matrix.target }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_KEYCHAIN_PROFILE: ${{ secrets.APPLE_KEYCHAIN_PROFILE }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: cargo packager --release -p wallhaven_rs --target ${{ matrix.target }} --formats ${{ matrix.formats }} --out-dir dist
+
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: wallhaven-${{ matrix.target }}
+          name: wallhaven-${{ matrix.name }}
           path: dist/*
           if-no-files-found: error
 
@@ -90,6 +153,8 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
 
     steps:
       - name: Download build artifacts
@@ -98,6 +163,11 @@ jobs:
           pattern: wallhaven-*
           path: dist
           merge-multiple: true
+
+      - name: Generate checksums
+        shell: bash
+        run: |
+          sha256sum dist/*.dmg dist/*.exe dist/*.msi dist/*.deb dist/*.AppImage > dist/SHA256SUMS.txt
 
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2

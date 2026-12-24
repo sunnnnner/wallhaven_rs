@@ -16,6 +16,7 @@
 - 复制/打开 Wallhaven 页面与原图链接、设为桌面壁纸
 - 自定义下载目录、HTTP/HTTPS/SOCKS5 代理配置与连通性测试
 - 浅色、深色、跟随系统主题，以及持久化原生设置窗口
+- 单实例运行、系统托盘、全局快捷键与命令行 Wallhaven 链接激活
 
 ## 开发
 
@@ -31,12 +32,79 @@ cargo run -p wallhaven_rs
 cargo build --release --locked -p wallhaven_rs
 ```
 
-可使用 [cargo-packager](https://github.com/crabnebula-dev/cargo-packager) 生成安装包：
+## 打包与分发
+
+项目使用 [cargo-packager](https://github.com/crabnebula-dev/cargo-packager) 生成各平台安装包，配置位于 `Cargo.toml` 的 `[package.metadata.packager]`，打包前会通过 `before-packaging-command` 自动执行锁定依赖的发布构建：
 
 ```bash
-cargo install cargo-packager --locked
-cargo packager --release
+cargo install cargo-packager --version 0.11.8 --locked
 ```
+
+在对应平台上生成安装包：
+
+```bash
+# macOS：.app 与 .dmg
+cargo packager --release -p wallhaven_rs --formats app,dmg
+
+# Windows：NSIS 安装程序与 MSI
+cargo packager --release -p wallhaven_rs --formats nsis,wix
+
+# Linux：.deb 与 AppImage
+cargo packager --release -p wallhaven_rs --formats deb,appimage
+```
+
+产物默认输出到 `target/release/`（指定 `--target` 时为 `target/<目标>/release/`），可使用 `--out-dir` 改到其他目录。交叉打包时让构建钩子使用同一目标，例如：
+
+```bash
+CARGO_BUILD_TARGET=aarch64-apple-darwin \
+  cargo packager --release -p wallhaven_rs \
+    --target aarch64-apple-darwin --formats dmg
+```
+
+打包配置包含：
+
+- 应用标识 `cn.com.rustcc`，macOS 最低系统版本 13.0，Linux Debian 包名 `wallhaven-rs` 及 X11/Wayland/xkbcommon/fontconfig 依赖。
+- 128/256/512 PNG、`icon.icns` 与 `icon.ico` 全覆盖的应用图标，以及窗口图标、NSIS 安装器图标与中英文安装界面。
+- 项目 `LICENSE` 作为安装协议文件；发布时请一并附带 CPUI 与依赖的第三方许可声明（可用 `cargo-about` 生成）。
+
+### 签名与公证
+
+macOS 发布包需要 Apple Developer ID Application 证书。使用本机钥匙串中的证书时，在 `[package.metadata.packager.macos]` 中添加：
+
+```toml
+signing-identity = "Developer ID Application: Example Ltd (TEAMID1234)"
+```
+
+并提供以下任意一组公证凭据：
+
+- `APPLE_KEYCHAIN_PROFILE`
+- `APPLE_API_KEY`、`APPLE_API_ISSUER`、`APPLE_API_KEY_PATH`
+- `APPLE_ID`、`APPLE_PASSWORD`（App 专用密码）、`APPLE_TEAM_ID`
+
+CI 中可配置同名 Secrets：`APPLE_SIGNING_IDENTITY`、`APPLE_CERTIFICATE`（Base64 编码的 `.p12`）、`APPLE_CERTIFICATE_PASSWORD`，以及 `APPLE_API_KEY`、`APPLE_API_ISSUER`、`APPLE_API_KEY_P8`（或 `APPLE_ID`、`APPLE_PASSWORD`、`APPLE_TEAM_ID`）。`.github/workflows/release.yml` 检测到 `APPLE_SIGNING_IDENTITY` 时会写入签名身份，由 cargo-packager 签名并公证；未配置时生成未签名包。
+
+Windows 可在 `[package.metadata.packager.windows]` 配置 `certificate-thumbprint`、`digest-algorithm`、`timestamp-url`，或使用 `sign-command` 接入云签名/硬件令牌。
+
+### Linux 说明
+
+- cargo-packager 0.11.8 以可执行文件名生成 `/usr/share/applications/wallhaven_rs.desktop` 与 `hicolor` 图标；程序在 Linux 上使用 `wallhaven_rs` 作为 Wayland `app_id` 与 X11 `WM_CLASS`，与桌面条目和启动器图标一致。
+- Debian 包声明 X11、Wayland、xkbcommon 与 fontconfig 运行库；CJK 字体和文件对话框所需的 `xdg-desktop-portal`（或 `zenity`/`kdialog`）由桌面环境提供。
+- 预编译安装包在 Ubuntu 24.04 上构建，要求 glibc 2.39+。如需兼容更旧发行版，请参考 [CPUI 分发文档](https://cpui.io/zh-cn/guides/distribution/) 在 Debian 10 / AlmaLinux 8 或同等容器中构建。
+
+## 桌面集成
+
+桌面端通过 `cpui-desktop` 接入系统能力：
+
+- **单实例**：以 `cn.com.rustcc` 作为实例标识。再次启动时参数会交给已运行实例并退出，已运行实例会恢复并聚焦主窗口；Linux Wayland 使用启动令牌把窗口提升到前台。
+- **托盘**：提供「显示主窗口」「应用设置…」「退出 Wallhaven」。关闭主窗口后应用留在托盘运行，在 macOS 上点击 Dock 图标也会重新打开主窗口；系统不提供托盘时，关闭主窗口即退出。
+- **全局快捷键**：`Mod+Shift+Space`（macOS 为 `⌘⇧Space`，Windows/Linux 为 `Ctrl+Shift+Space`）可显示主窗口；快捷键被占用或桌面不支持时自动降级，不影响正常启动。
+- **链接激活**：首次或后续启动参数中的 Wallhaven 壁纸链接会在界面中加载并打开预览。例如：
+
+  ```bash
+  wallhaven_rs https://wallhaven.cc/w/abc123
+  ```
+
+- **应用标识**：Windows 使用 `cn.com.rustcc`（与安装程序快捷方式的 AppUserModelID 一致）；Linux 使用 `wallhaven_rs`（对应生成的 `.desktop` 文件名）；macOS 使用应用包标识 `cn.com.rustcc`。
 
 ## 验证
 
@@ -51,16 +119,20 @@ cargo build --workspace --locked
 
 工程采用 Cargo workspace 分层：
 
-- `src/main.rs`：`wallhaven_rs` 二进制入口，只负责加载配置、配置主题并启动应用。
-- `crates/wallhaven-ui`：CPUI 应用状态、窗口/列表控制、渲染与主题，不负责页面解析和配置持久化。
-- `crates/wallhaven-core`：壁纸模型与查询参数、配置与本地资料库读写、HTTP 客户端、页面解析、下载与代理验证，不依赖 CPUI。
+- `src/main.rs`：`wallhaven_rs` 二进制入口，加载配置并接入单实例、托盘、全局快捷键和链接激活，再启动 CPUI 应用。
+- `crates/wallhaven-ui`：CPUI 应用状态、窗口/列表控制、渲染与主题，以及 Wallhaven 链接打开与预览；不负责页面解析和配置持久化。
+- `crates/wallhaven-core`：壁纸模型与查询参数、链接解析、配置与本地资料库读写、HTTP 客户端、页面解析、下载与代理验证，不依赖 CPUI。
 
-核心约束是 `wallhaven-ui -> wallhaven-core`，且 `wallhaven-core` 不依赖 CPUI；`wallhaven_rs` 只负责加载配置并启动界面，平台壁纸能力集中在界面层。
+核心约束是 `wallhaven-ui -> wallhaven-core`，且 `wallhaven-core` 不依赖 CPUI；`wallhaven_rs` 负责应用入口与桌面系统集成，平台壁纸能力集中在界面层。
 
 ## 持续集成
 
 - `.github/workflows/ci.yml` 在推送和 PR 上执行格式检查、依赖边界检查、Clippy、测试与 macOS/Windows/Linux 构建。
-- `.github/workflows/release.yml` 在 `v*` 标签上构建四个桌面目标，生成 `.tar.gz`/`.zip` 归档并发布到 GitHub Release。
+- `.github/workflows/release.yml` 在 `v*` 标签上校验标签与 `Cargo.toml` 版本一致，使用 cargo-packager 构建四个桌面目标的安装包并发布到 GitHub Release，同时生成 `SHA256SUMS.txt`：
+  - macOS：`Wallhaven_<版本>_aarch64.dmg`、`Wallhaven_<版本>_x64.dmg`
+  - Windows：`Wallhaven_<版本>_x64-setup.exe`（NSIS）、`Wallhaven_<版本>_x64_en-US.msi`
+  - Linux：`wallhaven-rs_<版本>_amd64.deb`、`wallhaven_rs_<版本>_x86_64.AppImage`
+- 也可通过 `workflow_dispatch` 手动构建并下载各平台工作流产物（不创建 Release）。
 
 ## 配置
 
@@ -75,8 +147,8 @@ cargo build --workspace --locked
 
 ## 平台
 
-- 桌面端支持 macOS 13+、Windows 10+、Linux（glibc 2.28+）。
-- Linux 运行需要 X11/Wayland、xkbcommon、fontconfig 与中文字体。
+- 桌面端支持 macOS 13+、Windows 10+、Linux。CPUI 本身支持 glibc 2.28+，当前预编译 Linux 安装包在 Ubuntu 24.04 上构建，需要 glibc 2.39+。
+- Linux 运行需要 X11/Wayland、xkbcommon、fontconfig 与中文字体；文件对话框优先使用桌面门户，其次 `zenity`/`kdialog`。
 - 设置桌面壁纸能力面向 macOS、Windows 与 Linux。
 
 ## 当前范围

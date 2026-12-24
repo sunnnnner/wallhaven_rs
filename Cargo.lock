@@ -738,6 +738,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "cpui-desktop"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "488ea664d2958fb4f728261acae523b1e59c31720186a1f6718382ac257af406"
+dependencies = [
+ "async-channel",
+ "cpui",
+ "futures-lite",
+ "libc",
+ "objc2 0.6.5",
+ "windows",
+ "x11rb",
+ "zbus",
+]
+
+[[package]]
 name = "cpui-icons"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3715,7 +3731,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "wallhaven-core"
-version = "2.0.6"
+version = "2.2.0"
 dependencies = [
  "dirs 6.0.0",
  "reqwest",
@@ -3727,7 +3743,7 @@ dependencies = [
 
 [[package]]
 name = "wallhaven-ui"
-version = "2.0.6"
+version = "2.2.0"
 dependencies = [
  "cpui",
  "cpui-render",
@@ -3739,9 +3755,10 @@ dependencies = [
 
 [[package]]
 name = "wallhaven_rs"
-version = "2.0.6"
+version = "2.2.0"
 dependencies = [
  "cpui",
+ "cpui-desktop",
  "wallhaven-core",
  "wallhaven-ui",
 ]

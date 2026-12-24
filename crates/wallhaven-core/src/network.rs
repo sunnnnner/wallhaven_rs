@@ -340,15 +340,22 @@ pub fn parse_api_page(body: &str) -> Result<WallpaperPage, String> {
 }
 
 pub fn parse_api_detail(body: &str) -> Result<WallpaperDetail, String> {
+    parse_api_wallpaper_response(body).map(ApiWallpaper::into_detail)
+}
+
+pub fn parse_api_wallpaper(body: &str) -> Result<Wallpaper, String> {
+    parse_api_wallpaper_response(body).map(ApiWallpaper::into_wallpaper)
+}
+
+fn parse_api_wallpaper_response(body: &str) -> Result<ApiWallpaper, String> {
     let response: ApiDetailResponse =
         serde_json::from_str(body).map_err(|error| format!("解析壁纸详情失败: {error}"))?;
     response
         .data
-        .map(ApiWallpaper::into_detail)
         .ok_or_else(|| "壁纸详情响应缺少 data".to_string())
 }
 
-pub fn fetch_detail(http: &Http, id: &str) -> Result<WallpaperDetail, String> {
+fn fetch_api_wallpaper(http: &Http, id: &str) -> Result<ApiWallpaper, String> {
     let id = id.trim();
     if id.is_empty() || !id.bytes().all(|value| value.is_ascii_alphanumeric()) {
         return Err("无效的壁纸 ID".to_string());
@@ -365,7 +372,41 @@ pub fn fetch_detail(http: &Http, id: &str) -> Result<WallpaperDetail, String> {
     let body = ensure_success(response, "壁纸详情 API")?
         .text()
         .map_err(|error| format!("读取壁纸详情失败: {error}"))?;
-    parse_api_detail(&body)
+    parse_api_wallpaper_response(&body)
+}
+
+pub fn fetch_detail(http: &Http, id: &str) -> Result<WallpaperDetail, String> {
+    Ok(fetch_api_wallpaper(http, id)?.into_detail())
+}
+
+pub fn fetch_wallpaper(http: &Http, id: &str) -> Result<Wallpaper, String> {
+    Ok(fetch_api_wallpaper(http, id)?.into_wallpaper())
+}
+
+pub fn wallpaper_id_from_url(input: &str) -> Option<String> {
+    let url = reqwest::Url::parse(input.trim()).ok()?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return None;
+    }
+    let host = url.host_str()?.to_ascii_lowercase();
+    let mut segments = url.path_segments()?;
+    let id = match host.as_str() {
+        "wallhaven.cc" | "www.wallhaven.cc" => {
+            if segments.next()? != "w" {
+                return None;
+            }
+            segments.next()?
+        }
+        "whvn.cc" | "www.whvn.cc" => segments.next()?,
+        _ => return None,
+    };
+    if id.is_empty()
+        || !id.bytes().all(|value| value.is_ascii_alphanumeric())
+        || segments.any(|segment| !segment.is_empty())
+    {
+        return None;
+    }
+    Some(id.to_string())
 }
 
 pub fn fetch_page(http: &Http, query: &WallQuery) -> Result<WallpaperPage, String> {
@@ -776,6 +817,76 @@ mod tests {
     }
 
     #[test]
+    fn parses_api_wallpaper_for_direct_opening() {
+        let body = r##"{
+          "data": {
+            "id": "abc123",
+            "url": "https://wallhaven.cc/w/abc123",
+            "short_url": "https://whvn.cc/abc123",
+            "uploader": {"username": "tester", "group": "trusted"},
+            "category": "anime",
+            "purity": "sketchy",
+            "dimension_x": 3840,
+            "dimension_y": 2160,
+            "ratio": "1.78",
+            "size": 2048,
+            "file_type": "image/png",
+            "created_at": "2026-01-02 03:04:05",
+            "colors": ["#abcdef"],
+            "path": "https://w.wallhaven.cc/full/ab/wallhaven-abc123.png",
+            "thumbs": {
+              "large": "https://th.wallhaven.cc/lg/ab/abc123.png"
+            },
+            "views": 9876,
+            "favorites": 321
+          }
+        }"##;
+        let wallpaper = parse_api_wallpaper(body).expect("sample wallpaper should parse");
+        assert_eq!(wallpaper.id, "abc123");
+        assert_eq!(wallpaper.name, "wallhaven-abc123.png");
+        assert_eq!(wallpaper.page_url, "https://wallhaven.cc/w/abc123");
+        assert_eq!(wallpaper.url, "https://th.wallhaven.cc/lg/ab/abc123.png");
+        assert_eq!(
+            wallpaper.full_url,
+            "https://w.wallhaven.cc/full/ab/wallhaven-abc123.png"
+        );
+        assert_eq!((wallpaper.width, wallpaper.height), (3840, 2160));
+        assert_eq!(wallpaper.uploader, "tester");
+    }
+
+    #[test]
+    fn extracts_wallpaper_ids_from_wallhaven_links() {
+        assert_eq!(
+            wallpaper_id_from_url("https://wallhaven.cc/w/abc123").as_deref(),
+            Some("abc123")
+        );
+        assert_eq!(
+            wallpaper_id_from_url("  https://www.wallhaven.cc/w/abc123/?from=share#top  ")
+                .as_deref(),
+            Some("abc123")
+        );
+        assert_eq!(
+            wallpaper_id_from_url("http://wallhaven.cc/w/abc123/").as_deref(),
+            Some("abc123")
+        );
+        assert_eq!(
+            wallpaper_id_from_url("https://whvn.cc/abc123").as_deref(),
+            Some("abc123")
+        );
+        assert_eq!(wallpaper_id_from_url("https://example.com/w/abc123"), None);
+        assert_eq!(wallpaper_id_from_url("https://wallhaven.cc/w/"), None);
+        assert_eq!(
+            wallpaper_id_from_url("https://wallhaven.cc/w/abc-123"),
+            None
+        );
+        assert_eq!(
+            wallpaper_id_from_url("https://wallhaven.cc/w/abc123/extra"),
+            None
+        );
+        assert_eq!(wallpaper_id_from_url("file:///w/abc123"), None);
+    }
+
+    #[test]
     fn validates_proxy_urls_before_saving() {
         assert!(validate_proxy("http://127.0.0.1:7890").is_ok());
         assert!(validate_proxy("socks5://127.0.0.1:1080").is_ok());
@@ -809,6 +920,10 @@ mod tests {
         assert!(!first.full_url.is_empty());
         let detail = fetch_detail(&http, &first.id).expect("public detail API should respond");
         assert_eq!(detail.id, first.id);
+        let wallpaper =
+            fetch_wallpaper(&http, &first.id).expect("public wallpaper API should respond");
+        assert_eq!(wallpaper.id, first.id);
+        assert_eq!(wallpaper.full_url, first.full_url);
         let destination =
             std::env::temp_dir().join(format!("wallhaven-live-{}.download", first.id));
         let _ = std::fs::remove_file(&destination);

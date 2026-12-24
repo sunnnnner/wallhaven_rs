@@ -51,7 +51,7 @@ enum Action {
 
 impl WallhavenApp {
     pub(crate) fn render(&mut self, ui: &mut Ui<'_>) {
-        self.drain_events();
+        self.drain_events(ui.waker());
         self.render_tick = self.render_tick.wrapping_add(1);
         if ui.window() == Window::MAIN {
             if let Some(appearance) = self.pending_appearance.take() {

@@ -32,7 +32,7 @@ pub(crate) fn settings_options() -> Options {
         .size(860, 680)
         .min_size(640, 520)
         .parent(Window::MAIN)
-        .app_id("cn.com.rustcc")
+        .app_id(crate::APP_ID)
 }
 
 pub(crate) enum AppEvent {
@@ -45,6 +45,10 @@ pub(crate) enum AppEvent {
     DetailLoaded {
         id: String,
         result: Result<Box<WallpaperDetail>, String>,
+    },
+    WallpaperActivated {
+        id: String,
+        result: Result<Box<Wallpaper>, String>,
     },
     ThumbnailLoaded {
         url: String,
@@ -351,6 +355,7 @@ pub struct WallhavenApp {
     pub(crate) details: HashMap<String, WallpaperDetail>,
     pub(crate) detail_pending: HashSet<String>,
     pub(crate) detail_errors: HashMap<String, String>,
+    activation_pending: HashSet<String>,
     pub(crate) downloading: HashSet<String>,
     pub(crate) setting_wallpaper: HashSet<String>,
     pub(crate) batch: Option<BatchState>,
@@ -428,6 +433,7 @@ impl WallhavenApp {
             details: HashMap::new(),
             detail_pending: HashSet::new(),
             detail_errors: HashMap::new(),
+            activation_pending: HashSet::new(),
             downloading: HashSet::new(),
             setting_wallpaper: HashSet::new(),
             batch: None,
@@ -436,7 +442,36 @@ impl WallhavenApp {
         }
     }
 
-    pub(crate) fn drain_events(&mut self) {
+    pub fn activate(&mut self, argument: &str, waker: Waker) {
+        let Some(id) = network::wallpaper_id_from_url(argument) else {
+            return;
+        };
+        self.open_wallpaper_id(id, waker);
+    }
+
+    fn open_wallpaper_id(&mut self, id: String, waker: Waker) {
+        if let Some(name) = self
+            .images
+            .iter()
+            .find(|item| item.id == id)
+            .map(|item| item.name.clone())
+        {
+            self.open_preview(name, waker);
+            return;
+        }
+        if !self.activation_pending.insert(id.clone()) {
+            return;
+        }
+        let http = self.http.clone();
+        let tx = self.tx.clone();
+        thread::spawn(move || {
+            let result = network::fetch_wallpaper(&http, &id).map(Box::new);
+            let _ = tx.send(AppEvent::WallpaperActivated { id, result });
+            waker.wake();
+        });
+    }
+
+    pub(crate) fn drain_events(&mut self, waker: Waker) {
         while let Ok(event) = self.rx.try_recv() {
             match event {
                 AppEvent::PageLoaded {
@@ -478,6 +513,29 @@ impl WallhavenApp {
                         }
                         Err(error) => {
                             self.detail_errors.insert(id, error);
+                        }
+                    }
+                }
+                AppEvent::WallpaperActivated { id, result } => {
+                    self.activation_pending.remove(&id);
+                    match result {
+                        Ok(wallpaper) => {
+                            if !self.images.iter().any(|item| item.id == wallpaper.id) {
+                                self.images.insert(0, *wallpaper);
+                                self.total_results = self.total_results.saturating_add(1);
+                            }
+                            if let Some(name) = self
+                                .images
+                                .iter()
+                                .find(|item| item.id == id)
+                                .map(|item| item.name.clone())
+                            {
+                                self.open_preview(name, waker.clone());
+                            }
+                        }
+                        Err(error) => {
+                            self.main_toasts
+                                .push((format!("打开壁纸失败：{error}"), Tone::Danger));
                         }
                     }
                 }
@@ -1430,7 +1488,7 @@ impl WallhavenApp {
         });
     }
 
-    pub(crate) fn open_settings(&mut self, ui: &mut Ui<'_>) {
+    pub fn open_settings(&mut self, ui: &mut Ui<'_>) {
         let window = settings_window();
         if !ui.is_window_open(window) {
             self.draft = SettingsDraft::from_config(&self.config, self.theme_mode);
