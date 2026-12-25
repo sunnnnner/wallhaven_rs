@@ -1,6 +1,6 @@
-# Wallhaven 壁纸下载器
+# 流光壁纸
 
-使用 Rust 与 [CPUI](https://github.com/DEEIX-AI/cpui) 构建的原生 Wallhaven 壁纸浏览与下载工具。界面由 Rust 直接绘制，不依赖 Tauri、WebView、浏览器、Node.js 或 GPU。
+使用 Rust 与 [CPUI](https://github.com/DEEIX-AI/cpui) 构建的原生壁纸浏览与下载工具，壁纸内容来自 Wallhaven。界面由 Rust 直接绘制，不依赖 Tauri、WebView、浏览器、Node.js 或 GPU。
 
 支持：
 
@@ -23,13 +23,13 @@
 需要最新稳定版 Rust。
 
 ```bash
-cargo run -p wallhaven_rs
+cargo run -p liuguang
 ```
 
 构建发布版本：
 
 ```bash
-cargo build --release --locked -p wallhaven_rs
+cargo build --release --locked -p liuguang
 ```
 
 ## 打包与分发
@@ -44,26 +44,26 @@ cargo install cargo-packager --version 0.11.8 --locked
 
 ```bash
 # macOS：.app 与 .dmg
-cargo packager --release -p wallhaven_rs --formats app,dmg
+cargo packager --release -p liuguang --formats app,dmg
 
 # Windows：NSIS 安装程序与 MSI
-cargo packager --release -p wallhaven_rs --formats nsis,wix
+cargo packager --release -p liuguang --formats nsis,wix
 
 # Linux：.deb 与 AppImage
-cargo packager --release -p wallhaven_rs --formats deb,appimage
+cargo packager --release -p liuguang --formats deb,appimage
 ```
 
 产物默认输出到 `target/release/`（指定 `--target` 时为 `target/<目标>/release/`），可使用 `--out-dir` 改到其他目录。交叉打包时让构建钩子使用同一目标，例如：
 
 ```bash
 CARGO_BUILD_TARGET=aarch64-apple-darwin \
-  cargo packager --release -p wallhaven_rs \
+  cargo packager --release -p liuguang \
     --target aarch64-apple-darwin --formats dmg
 ```
 
 打包配置包含：
 
-- 应用标识 `cn.com.rustcc`，macOS 最低系统版本 13.0，Linux Debian 包名 `wallhaven-rs` 及 X11/Wayland/xkbcommon/fontconfig 依赖。
+- 产品名为「流光壁纸」，应用标识 `cn.com.rustcc`，macOS 最低系统版本 13.0，Linux Debian 包名 `liuguang-wallpaper` 及 X11/Wayland/xkbcommon/fontconfig 依赖。
 - 128/256/512 PNG、`icon.icns` 与 `icon.ico` 全覆盖的应用图标，以及窗口图标、NSIS 安装器图标与中英文安装界面。
 - 项目 `LICENSE` 作为安装协议文件；发布时请一并附带 CPUI 与依赖的第三方许可声明（可用 `cargo-about` 生成）。
 
@@ -87,7 +87,7 @@ Windows 可在 `[package.metadata.packager.windows]` 配置 `certificate-thumbpr
 
 ### Linux 说明
 
-- cargo-packager 0.11.8 以可执行文件名生成 `/usr/share/applications/wallhaven_rs.desktop` 与 `hicolor` 图标；程序在 Linux 上使用 `wallhaven_rs` 作为 Wayland `app_id` 与 X11 `WM_CLASS`，与桌面条目和启动器图标一致。
+- cargo-packager 0.11.8 以可执行文件名生成 `/usr/share/applications/liuguang.desktop` 与 `hicolor` 图标；程序在 Linux 上使用 `liuguang` 作为 Wayland `app_id` 与 X11 `WM_CLASS`，与桌面条目和启动器图标一致。
 - Debian 包声明 X11、Wayland、xkbcommon 与 fontconfig 运行库；CJK 字体和文件对话框所需的 `xdg-desktop-portal`（或 `zenity`/`kdialog`）由桌面环境提供。
 - 预编译安装包在 Ubuntu 24.04 上构建，要求 glibc 2.39+。如需兼容更旧发行版，请参考 [CPUI 分发文档](https://cpui.io/zh-cn/guides/distribution/) 在 Debian 10 / AlmaLinux 8 或同等容器中构建。
 
@@ -96,15 +96,15 @@ Windows 可在 `[package.metadata.packager.windows]` 配置 `certificate-thumbpr
 桌面端通过 `cpui-desktop` 接入系统能力：
 
 - **单实例**：以 `cn.com.rustcc` 作为实例标识。再次启动时参数会交给已运行实例并退出，已运行实例会恢复并聚焦主窗口；Linux Wayland 使用启动令牌把窗口提升到前台。
-- **托盘**：提供「显示主窗口」「应用设置…」「退出 Wallhaven」。关闭主窗口后应用留在托盘运行，在 macOS 上点击 Dock 图标也会重新打开主窗口；系统不提供托盘时，关闭主窗口即退出。
+- **托盘**：提供「显示主窗口」「应用设置…」「退出流光壁纸」。关闭主窗口后应用留在托盘运行，在 macOS 上点击 Dock 图标也会重新打开主窗口；系统不提供托盘时，关闭主窗口即退出。
 - **全局快捷键**：`Mod+Shift+Space`（macOS 为 `⌘⇧Space`，Windows/Linux 为 `Ctrl+Shift+Space`）可显示主窗口；快捷键被占用或桌面不支持时自动降级，不影响正常启动。
 - **链接激活**：首次或后续启动参数中的 Wallhaven 壁纸链接会在界面中加载并打开预览。例如：
 
   ```bash
-  wallhaven_rs https://wallhaven.cc/w/abc123
+  liuguang https://wallhaven.cc/w/abc123
   ```
 
-- **应用标识**：Windows 使用 `cn.com.rustcc`（与安装程序快捷方式的 AppUserModelID 一致）；Linux 使用 `wallhaven_rs`（对应生成的 `.desktop` 文件名）；macOS 使用应用包标识 `cn.com.rustcc`。
+- **应用标识**：Windows 使用 `cn.com.rustcc`（与安装程序快捷方式的 AppUserModelID 一致）；Linux 使用 `liuguang`（对应生成的 `.desktop` 文件名）；macOS 使用应用包标识 `cn.com.rustcc`。
 
 ## 验证
 
@@ -119,19 +119,19 @@ cargo build --workspace --locked
 
 工程采用 Cargo workspace 分层：
 
-- `src/main.rs`：`wallhaven_rs` 二进制入口，加载配置并接入单实例、托盘、全局快捷键和链接激活，再启动 CPUI 应用。
+- `src/main.rs`：`liuguang` 二进制入口，加载配置并接入单实例、托盘、全局快捷键和链接激活，再启动 CPUI 应用。
 - `crates/wallhaven-ui`：CPUI 应用状态、窗口/列表控制、渲染与主题，以及 Wallhaven 链接打开与预览；不负责页面解析和配置持久化。
 - `crates/wallhaven-core`：壁纸模型与查询参数、链接解析、配置与本地资料库读写、HTTP 客户端、页面解析、下载与代理验证，不依赖 CPUI。
 
-核心约束是 `wallhaven-ui -> wallhaven-core`，且 `wallhaven-core` 不依赖 CPUI；`wallhaven_rs` 负责应用入口与桌面系统集成，平台壁纸能力集中在界面层。
+核心约束是 `wallhaven-ui -> wallhaven-core`，且 `wallhaven-core` 不依赖 CPUI；`liuguang` 负责应用入口与桌面系统集成，平台壁纸能力集中在界面层。
 
 ## 持续集成
 
 - `.github/workflows/ci.yml` 在推送和 PR 上执行格式检查、依赖边界检查、Clippy、测试与 macOS/Windows/Linux 构建。
 - `.github/workflows/release.yml` 在 `v*` 标签上校验标签与 `Cargo.toml` 版本一致，使用 cargo-packager 构建四个桌面目标的安装包并发布到 GitHub Release，同时生成 `SHA256SUMS.txt`：
-  - macOS：`Wallhaven_<版本>_aarch64.dmg`、`Wallhaven_<版本>_x64.dmg`
-  - Windows：`Wallhaven_<版本>_x64-setup.exe`（NSIS）、`Wallhaven_<版本>_x64_en-US.msi`
-  - Linux：`wallhaven-rs_<版本>_amd64.deb`、`wallhaven_rs_<版本>_x86_64.AppImage`
+  - macOS：`流光壁纸_<版本>_aarch64.dmg`、`流光壁纸_<版本>_x64.dmg`
+  - Windows：`流光壁纸_<版本>_x64-setup.exe`（NSIS）、`流光壁纸_<版本>_x64_en-US.msi`
+  - Linux：`liuguang-wallpaper_<版本>_amd64.deb`、`liuguang_<版本>_x86_64.AppImage`
 - 也可通过 `workflow_dispatch` 手动构建并下载各平台工作流产物（不创建 Release）。
 
 ## 配置
@@ -143,7 +143,7 @@ cargo build --workspace --locked
 - 文件命名规则、自定义前缀、下载后打开目录
 - 并发下载数、自动跳过已存在文件、下载完成提示
 
-本地收藏、浏览历史和已保存搜索条件保存在系统配置目录下的 `wallhaven-library.json`，不会上传到任何服务；浏览历史最多保留 200 条。
+本地收藏、浏览历史和已保存搜索条件保存在系统配置目录下的 `liuguang-library.json`，不会上传到任何服务；旧版 `wallhaven-library.json` 会被自动读取迁移；浏览历史最多保留 200 条。
 
 ## 平台
 

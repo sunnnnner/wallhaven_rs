@@ -120,11 +120,26 @@ fn same_search(left: &SavedSearch, right: &SavedSearch) -> bool {
 
 pub fn library_path() -> PathBuf {
     let base = dirs::config_dir().unwrap_or_else(|| PathBuf::from("."));
+    base.join("liuguang-library.json")
+}
+
+fn legacy_library_path() -> PathBuf {
+    let base = dirs::config_dir().unwrap_or_else(|| PathBuf::from("."));
     base.join("wallhaven-library.json")
 }
 
 pub fn load() -> Result<Library, String> {
-    load_from(&library_path())
+    load_preferred(&library_path(), &legacy_library_path())
+}
+
+fn load_preferred(primary: &Path, legacy: &Path) -> Result<Library, String> {
+    if primary.exists() {
+        load_from(primary)
+    } else if legacy.exists() {
+        load_from(legacy)
+    } else {
+        Ok(Library::default())
+    }
 }
 
 pub fn save(library: &Library) -> Result<(), String> {
@@ -225,6 +240,24 @@ mod tests {
         let loaded = load_from(&path).expect("library should load");
         assert_eq!(loaded, library);
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn reads_legacy_library_when_new_file_is_missing() {
+        let dir =
+            std::env::temp_dir().join(format!("liuguang-library-migration-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+        let primary = dir.join("liuguang-library.json");
+        let legacy = dir.join("wallhaven-library.json");
+        let mut library = Library::default();
+        library.toggle_favorite(&wallpaper("legacy001"));
+        save_to(&library, &legacy).expect("legacy library should save");
+
+        let loaded = load_preferred(&primary, &legacy).expect("legacy library should load");
+        assert_eq!(loaded, library);
+        assert!(!primary.exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

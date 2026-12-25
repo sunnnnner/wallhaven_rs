@@ -2,8 +2,11 @@ mod app;
 mod render;
 mod theme;
 
+pub const APP_NAME: &str = "流光壁纸";
+pub const BRAND_NAME: &str = "流光";
+
 #[cfg(target_os = "linux")]
-pub const APP_ID: &str = "wallhaven_rs";
+pub const APP_ID: &str = "liuguang";
 #[cfg(not(target_os = "linux"))]
 pub const APP_ID: &str = "cn.com.rustcc";
 

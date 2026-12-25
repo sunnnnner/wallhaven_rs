@@ -1,6 +1,6 @@
 [package]
 name = "wallhaven-core"
-description = "Domain models, configuration, and Wallhaven networking primitives."
+description = "Wallpaper domain models, configuration, and networking primitives."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

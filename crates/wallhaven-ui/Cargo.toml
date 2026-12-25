@@ -1,6 +1,6 @@
 [package]
 name = "wallhaven-ui"
-description = "CPUI application state and rendering for the Wallhaven wallpaper manager."
+description = "CPUI application state, rendering, and themes for 流光壁纸."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

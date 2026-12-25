@@ -7,9 +7,9 @@ use cpui_desktop::{
     Acquired, Event, GlobalShortcuts, SingleInstance, Tray, TrayEvent, TrayItem, TrayMenu,
 };
 use wallhaven_core::Config;
-use wallhaven_ui::{WallhavenApp, APP_ID, INSTANCE_ID};
+use wallhaven_ui::{WallhavenApp, APP_ID, APP_NAME, INSTANCE_ID};
 
-const WINDOW_TITLE: &str = "Wallhaven";
+const WINDOW_TITLE: &str = APP_NAME;
 const GLOBAL_SHORTCUT: &str = "mod-shift-space";
 const TRAY_ICON: &[u8] = include_bytes!("../assets/icons/128x128.png");
 
@@ -69,7 +69,7 @@ impl WallhavenDesktop {
         match Tray::new(APP_ID, &icon) {
             Ok(tray) => {
                 tray.wake_with(app.waker());
-                tray.set_tooltip("Wallhaven 壁纸下载器");
+                tray.set_tooltip("流光壁纸 · 桌面壁纸图库");
                 tray.set_menu(&tray_menu());
                 self.tray = Some(tray);
             }
@@ -172,7 +172,7 @@ fn tray_menu() -> TrayMenu {
         .item(TrayItem::new("open", "显示主窗口"))
         .item(TrayItem::new("settings", "应用设置…"))
         .separator()
-        .item(TrayItem::new("quit", "退出 Wallhaven"))
+        .item(TrayItem::new("quit", "退出流光壁纸"))
 }
 
 fn main_options(config: &Config) -> Options {
@@ -206,7 +206,7 @@ fn main() -> Result<(), cpui::Error> {
     let shortcuts = match GlobalShortcuts::new(APP_ID) {
         Ok(shortcuts) => {
             let summon = Shortcut::parse(GLOBAL_SHORTCUT).expect("有效的全局快捷键");
-            match shortcuts.register(summon, "显示 Wallhaven 主窗口") {
+            match shortcuts.register(summon, "显示流光壁纸主窗口") {
                 Ok(()) => Some(shortcuts),
                 Err(error) => {
                     eprintln!("无法注册全局快捷键 {summon}：{error}");

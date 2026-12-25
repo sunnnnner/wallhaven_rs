@@ -139,12 +139,12 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: cargo packager --release -p wallhaven_rs --target ${{ matrix.target }} --formats ${{ matrix.formats }} --out-dir dist
+        run: cargo packager --release -p liuguang --target ${{ matrix.target }} --formats ${{ matrix.formats }} --out-dir dist
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: wallhaven-${{ matrix.name }}
+          name: liuguang-${{ matrix.name }}
           path: dist/*
           if-no-files-found: error
 
@@ -160,7 +160,7 @@ jobs:
       - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: wallhaven-*
+          pattern: liuguang-*
           path: dist
           merge-multiple: true
 

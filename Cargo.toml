@@ -25,8 +25,8 @@ wallhaven-ui = { path = "crates/wallhaven-ui" }
 wallpaper = "3.2.0"
 
 [package]
-name = "wallhaven_rs"
-description = "A native Wallhaven wallpaper browser and downloader built with CPUI."
+name = "liuguang"
+description = "流光壁纸：基于 CPUI 的原生壁纸浏览与下载工具。"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -53,13 +53,13 @@ debug = false
 opt-level = 2
 
 [package.metadata.packager]
-product-name = "Wallhaven"
+product-name = "流光壁纸"
 identifier = "cn.com.rustcc"
-description = "Browse and download Wallhaven wallpapers natively."
+description = "原生桌面壁纸浏览与下载工具"
 long-description = """
-A native Wallhaven wallpaper browser and downloader built with CPUI. Search and filter wallpapers,
-manage favorites and history, batch download collections, export cropped PNG wallpapers, and set
-desktop wallpapers on macOS, Windows, and Linux without a browser, WebView, Node.js, or GPU."""
+流光壁纸是一个使用 Rust 与 CPUI 构建的原生壁纸浏览、下载与桌面管理工具。支持从 Wallhaven
+搜索与筛选壁纸，管理本地收藏和历史，批量下载，导出裁切 PNG，并在 macOS、Windows 与 Linux
+上设置桌面壁纸，不依赖浏览器、WebView、Node.js 或 GPU。"""
 authors = ["sunnnnner"]
 homepage = "https://github.com/sunnnnner/wallhaven_rs"
 license-file = "LICENSE"
@@ -71,7 +71,7 @@ icons = [
   "assets/icons/icon.icns",
   "assets/icons/icon.ico",
 ]
-before-packaging-command = "cargo build --release --locked -p wallhaven_rs"
+before-packaging-command = "cargo build --release --locked -p liuguang"
 
 [package.metadata.packager.macos]
 minimum-system-version = "13.0"
@@ -82,7 +82,7 @@ languages = ["SimpChinese", "English"]
 display-language-selector = true
 
 [package.metadata.packager.deb]
-package-name = "wallhaven-rs"
+package-name = "liuguang-wallpaper"
 section = "graphics"
 depends = [
   "libx11-6",
