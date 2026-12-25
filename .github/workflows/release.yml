@@ -225,15 +225,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            gh release view "${GITHUB_REF_NAME}" --json assets --jq '.assets[].name' |
-              while IFS= read -r asset; do
-                if [ ! -f "dist/${asset}" ]; then
-                  echo "::notice::Removing stale release asset ${asset}"
-                  gh release delete-asset "${GITHUB_REF_NAME}" "${asset}" --yes
-                fi
-              done
+          release_url="https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${GITHUB_REF_NAME}"
+          if ! release_json="$(curl --fail --silent --show-error --location \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "${release_url}")"; then
+            echo "No existing release for ${GITHUB_REF_NAME}; nothing to clean up."
+            exit 0
           fi
+          while IFS=$'\t' read -r asset_id asset_name; do
+            [ -n "${asset_id}" ] || continue
+            if [ ! -f "dist/${asset_name}" ]; then
+              echo "::notice::Removing stale release asset ${asset_name}"
+              curl --fail --silent --show-error --location --request DELETE \
+                -H "Authorization: Bearer ${GH_TOKEN}" \
+                -H "Accept: application/vnd.github+json" \
+                "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}"
+            fi
+          done < <(printf '%s' "${release_json}" | jq -r '.assets[] | "\(.id)\t\(.name)"')
 
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
