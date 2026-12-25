@@ -221,28 +221,38 @@ jobs:
         run: sha256sum -c SHA256SUMS.txt
 
       - name: Remove stale release assets
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          release_url="https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${GITHUB_REF_NAME}"
-          if ! release_json="$(curl --fail --silent --show-error --location \
-            -H "Authorization: Bearer ${GH_TOKEN}" \
-            -H "Accept: application/vnd.github+json" \
-            "${release_url}")"; then
-            echo "No existing release for ${GITHUB_REF_NAME}; nothing to clean up."
-            exit 0
-          fi
-          while IFS=$'\t' read -r asset_id asset_name; do
-            [ -n "${asset_id}" ] || continue
-            if [ ! -f "dist/${asset_name}" ]; then
-              echo "::notice::Removing stale release asset ${asset_name}"
-              curl --fail --silent --show-error --location --request DELETE \
-                -H "Authorization: Bearer ${GH_TOKEN}" \
-                -H "Accept: application/vnd.github+json" \
-                "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}"
-            fi
-          done < <(printf '%s' "${release_json}" | jq -r '.assets[] | "\(.id)\t\(.name)"')
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("fs");
+            const tag = context.ref.replace("refs/tags/", "");
+            const localAssets = new Set(fs.readdirSync("dist"));
+            core.notice(`Release ${tag}; local assets: ${[...localAssets].join(", ")}`);
+            let release;
+            try {
+              ({ data: release } = await github.rest.repos.getReleaseByTag({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                tag,
+              }));
+            } catch (error) {
+              if (error.status === 404) {
+                core.notice(`No existing release for ${tag}; nothing to clean up.`);
+                return;
+              }
+              throw error;
+            }
+            core.notice(`Existing assets: ${release.assets.map((asset) => asset.name).join(", ")}`);
+            for (const asset of release.assets) {
+              if (!localAssets.has(asset.name)) {
+                core.notice(`Removing stale release asset ${asset.name}`);
+                await github.rest.repos.deleteReleaseAsset({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  asset_id: asset.id,
+                });
+              }
+            }
 
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
