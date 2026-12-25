@@ -172,6 +172,19 @@ jobs:
                 --out-dir dist
           done
 
+      - name: Normalize macOS bundle names
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          # GitHub release assets are downloaded with an ASCII name even when
+          # the display label is localized, so keep the DMG file names ASCII.
+          for dmg in dist/*.dmg; do
+            [ -e "$dmg" ] || continue
+            name="$(basename "$dmg")"
+            suffix="${name#*_}"
+            mv "$dmg" "dist/liuguang_$suffix"
+          done
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -197,8 +210,30 @@ jobs:
 
       - name: Generate checksums
         shell: bash
+        working-directory: dist
         run: |
-          sha256sum dist/*.dmg dist/*.exe dist/*.msi dist/*.deb dist/*.AppImage > dist/SHA256SUMS.txt
+          sha256sum *.dmg *.exe *.msi *.deb *.AppImage > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Verify checksums
+        shell: bash
+        working-directory: dist
+        run: sha256sum -c SHA256SUMS.txt
+
+      - name: Remove stale release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release view "${GITHUB_REF_NAME}" --json assets --jq '.assets[].name' |
+              while IFS= read -r asset; do
+                if [ ! -f "dist/${asset}" ]; then
+                  echo "::notice::Removing stale release asset ${asset}"
+                  gh release delete-asset "${GITHUB_REF_NAME}" "${asset}" --yes
+                fi
+              done
+          fi
 
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2

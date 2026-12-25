@@ -130,9 +130,10 @@ cargo build --workspace --locked
 
 - `.github/workflows/ci.yml` 在推送和 PR 上执行格式检查、依赖边界检查、Clippy、测试与 macOS/Windows/Linux 构建。
 - `.github/workflows/release.yml` 在 `v*` 标签上校验标签与 `Cargo.toml` 版本一致，使用 cargo-packager 构建四个桌面目标的安装包并发布到 GitHub Release，同时生成 `SHA256SUMS.txt`：
-  - macOS：`流光壁纸_<版本>_aarch64.dmg`、`流光壁纸_<版本>_x64.dmg`
+  - macOS：`liuguang_<版本>_aarch64.dmg`、`liuguang_<版本>_x64.dmg`
   - Windows：`liuguang_<版本>_x64-setup.exe`（NSIS）、`liuguang_<版本>_x64_zh-CN.msi`（WiX）
   - Linux：`liuguang-wallpaper_<版本>_amd64.deb`、`liuguang_<版本>_x86_64.AppImage`
+- GitHub 会过滤 Release 资产下载名中的非 ASCII 字符，因此 macOS 的 DMG 在打包后统一改成 ASCII 文件名；`SHA256SUMS.txt` 使用发布资产文件名，可在下载目录执行 `sha256sum -c SHA256SUMS.txt` 校验。
 - 也可通过 `workflow_dispatch` 手动构建并下载各平台工作流产物（不创建 Release）。
 
 ## 配置
