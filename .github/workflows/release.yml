@@ -101,6 +101,21 @@ jobs:
       - name: Install cargo-packager
         run: cargo install cargo-packager --version ${{ env.CARGO_PACKAGER_VERSION }} --locked
 
+      - name: Prepare AppImage tool cache
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          # cargo-packager 0.11.8 writes downloaded tools with mode 0764, but
+          # current appimagetool rejects an AppRun that is not at least 0755.
+          # Pre-seed the cached AppRun with the correct mode so cargo-packager
+          # skips its downloader and the AppImage passes validation.
+          cache_root="${XDG_CACHE_HOME:-$HOME/.cache}/.cargo-packager/AppImage"
+          mkdir -p "$cache_root"
+          curl --fail --location --silent --show-error \
+            "https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64" \
+            --output "$cache_root/AppRun-x86_64"
+          chmod 0755 "$cache_root/AppRun-x86_64"
+
       - name: Configure macOS signing
         if: runner.os == 'macOS'
         shell: bash
