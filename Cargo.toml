@@ -4,7 +4,7 @@ default-members = [".", "crates/wallhaven-core", "crates/wallhaven-ui"]
 resolver = "2"
 
 [workspace.package]
-version = "2.2.3"
+version = "2.2.4"
 edition = "2021"
 license = "MIT"
 authors = ["sunnnnner"]
@@ -80,6 +80,9 @@ minimum-system-version = "13.0"
 installer-icon = "assets/icons/icon.ico"
 languages = ["SimpChinese", "English"]
 display-language-selector = true
+
+[package.metadata.packager.wix]
+languages = [{ identifier = "zh-CN", path = "assets/wix/zh-CN.wxl" }]
 
 [package.metadata.packager.deb]
 package-name = "liuguang-wallpaper"

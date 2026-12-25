@@ -65,6 +65,7 @@ CARGO_BUILD_TARGET=aarch64-apple-darwin \
 
 - 产品名为「流光壁纸」，应用标识 `cn.com.rustcc`，macOS 最低系统版本 13.0，Linux Debian 包名 `liuguang-wallpaper` 及 X11/Wayland/xkbcommon/fontconfig 依赖。
 - 128/256/512 PNG、`icon.icns` 与 `icon.ico` 全覆盖的应用图标，以及窗口图标、NSIS 安装器图标与中英文安装界面。
+- WiX 通过 `assets/wix/zh-CN.wxl` 使用 zh-CN 语言与 936 代码页：cargo-packager 默认生成的 locale 不声明 `Codepage`，`light.exe` 会退回 1252 并拒绝中文产品名（`LGHT0311`）。
 - 项目 `LICENSE` 作为安装协议文件；发布时请一并附带 CPUI 与依赖的第三方许可声明（可用 `cargo-about` 生成）。
 
 ### 签名与公证
@@ -130,7 +131,7 @@ cargo build --workspace --locked
 - `.github/workflows/ci.yml` 在推送和 PR 上执行格式检查、依赖边界检查、Clippy、测试与 macOS/Windows/Linux 构建。
 - `.github/workflows/release.yml` 在 `v*` 标签上校验标签与 `Cargo.toml` 版本一致，使用 cargo-packager 构建四个桌面目标的安装包并发布到 GitHub Release，同时生成 `SHA256SUMS.txt`：
   - macOS：`流光壁纸_<版本>_aarch64.dmg`、`流光壁纸_<版本>_x64.dmg`
-  - Windows：`流光壁纸_<版本>_x64-setup.exe`（NSIS）、`流光壁纸_<版本>_x64_en-US.msi`
+  - Windows：`liuguang_<版本>_x64-setup.exe`（NSIS）、`liuguang_<版本>_x64_zh-CN.msi`（WiX）
   - Linux：`liuguang-wallpaper_<版本>_amd64.deb`、`liuguang_<版本>_x86_64.AppImage`
 - 也可通过 `workflow_dispatch` 手动构建并下载各平台工作流产物（不创建 Release）。
 

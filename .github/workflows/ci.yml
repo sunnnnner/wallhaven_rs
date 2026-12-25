@@ -51,7 +51,7 @@ jobs:
 
       - name: Check crate dependency boundaries
         run: |
-          if cargo tree -p wallhaven-core -e normal --prefix none | grep -q '^cpui '; then
+          if cargo tree --locked -p wallhaven-core -e normal --prefix none | grep -q '^cpui '; then
             echo "::error::wallhaven-core must not depend on CPUI"
             exit 1
           fi
