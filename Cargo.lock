@@ -1771,7 +1771,7 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "liuguang"
-version = "2.2.0"
+version = "2.2.2"
 dependencies = [
  "cpui",
  "cpui-desktop",
@@ -3741,7 +3741,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "wallhaven-core"
-version = "2.2.0"
+version = "2.2.2"
 dependencies = [
  "dirs 6.0.0",
  "reqwest",
@@ -3753,7 +3753,7 @@ dependencies = [
 
 [[package]]
 name = "wallhaven-ui"
-version = "2.2.0"
+version = "2.2.2"
 dependencies = [
  "cpui",
  "cpui-render",
